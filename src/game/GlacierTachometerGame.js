@@ -1,5 +1,6 @@
 import { Collision } from '../engine/Collision.js';
 import { AlpineEnvironment } from './AlpineEnvironment.js';
+import { CrevasseTachometerAssembly } from './CrevasseTachometerAssembly.js';
 import { MainMenuScene } from './MainMenuScene.js';
 import { PlayerCharacter } from './PlayerCharacter.js';
 
@@ -27,6 +28,8 @@ export class GlacierTachometerGame {
 
     this.groundY = this.height - 95;
     this.player = new PlayerCharacter(200, this.groundY);
+    /** @type {CrevasseTachometerAssembly[]} */
+    this.assemblies = [];
 
     /** @type {Array<{ x: number, y: number, width: number, height: number, speed: number }>} */
     this.obstacles = [];
@@ -170,6 +173,10 @@ export class GlacierTachometerGame {
     this.rpm = 2000;
     this.player = new PlayerCharacter(200, this.groundY);
     this.obstacles = [];
+    this.assemblies = [
+      new CrevasseTachometerAssembly(520, this.groundY),
+      new CrevasseTachometerAssembly(1080, this.groundY),
+    ];
     this.spawnTimer = 0;
     this.spawnInterval = 1.2;
   }
@@ -185,8 +192,21 @@ export class GlacierTachometerGame {
     this.rpm += (targetRpm - this.rpm) * Math.min(1, dt * 6);
 
     const speedMultiplier = 0.6 + (this.rpm / this.maxRpm) * 1.6;
+    const worldScroll = 180 * speedMultiplier;
     this.score += 120 * speedMultiplier * dt;
-    this.alpineEnv.update(dt, 180 * speedMultiplier);
+    this.alpineEnv.update(dt, worldScroll);
+
+    const interactPressed =
+      input.wasKeyJustPressed('KeyE') || input.wasKeyJustPressed('KeyF');
+    const playerBounds = this.player.getBounds();
+
+    for (let i = this.assemblies.length - 1; i >= 0; i--) {
+      const asm = this.assemblies[i];
+      asm.update(dt, worldScroll * 0.85 * dt, playerBounds, interactPressed);
+      if (asm.x < -160) {
+        asm.x = this.width + 240 + Math.random() * 200;
+      }
+    }
 
     // Spawn icebergs on the alpine floor
     this.spawnTimer += dt * speedMultiplier;
@@ -204,7 +224,6 @@ export class GlacierTachometerGame {
     }
 
     // Update obstacles & check collisions
-    const playerBounds = this.player.getBounds();
     for (let i = this.obstacles.length - 1; i >= 0; i--) {
       const obs = this.obstacles[i];
       obs.x -= obs.speed * speedMultiplier * dt;
@@ -229,6 +248,9 @@ export class GlacierTachometerGame {
   }
 
   _drawObstacles(ctx) {
+    for (const asm of this.assemblies) {
+      asm.render(ctx);
+    }
     for (const obs of this.obstacles) {
       ctx.fillStyle = '#7dd3fc';
       ctx.fillRect(obs.x, obs.y, obs.width, obs.height);
