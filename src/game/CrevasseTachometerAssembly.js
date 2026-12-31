@@ -37,6 +37,20 @@ export class CrevasseTachometerAssembly {
     this.anglePrimary = 0;
     this.angleSecondary = 0;
     this.playerNearby = false;
+
+    // Optional coupled neighbor assembly
+    /** @type {CrevasseTachometerAssembly | null} */
+    this.coupledAssembly = null;
+    this.couplingStiffness = 1.8; // N*m per (rad/s) difference
+  }
+
+  /**
+   * Mechanically couple this assembly to another assembly.
+   * @param {CrevasseTachometerAssembly} other
+   */
+  coupleWith(other) {
+    this.coupledAssembly = other;
+    other.coupledAssembly = this;
   }
 
   /**
@@ -65,6 +79,12 @@ export class CrevasseTachometerAssembly {
       if (controls.brake) {
         netTorque -= Math.sign(this.omegaPrimary || 1) * this.brakeTorque;
       }
+    }
+
+    // Coupled transmission torque from connected assembly (Newton's 3rd law)
+    if (this.coupledAssembly && !this.coupledAssembly.failed) {
+      const omegaDiff = this.coupledAssembly.omegaPrimary - this.omegaPrimary;
+      netTorque += this.couplingStiffness * omegaDiff;
     }
 
     // Angular acceleration: alpha = tau / I
@@ -112,6 +132,19 @@ export class CrevasseTachometerAssembly {
     const active = this.rpm > 3000;
 
     ctx.save();
+
+    // Coupled transmission line to connected assembly
+    if (this.coupledAssembly && this.x < this.coupledAssembly.x) {
+      ctx.strokeStyle = active ? 'rgba(0, 245, 212, 0.55)' : 'rgba(56, 189, 248, 0.4)';
+      ctx.lineWidth = 3;
+      ctx.setLineDash([10, 8]);
+      ctx.lineDashOffset = -(this.anglePrimary * 18);
+      ctx.beginPath();
+      ctx.moveTo(this.x, baseY - 10);
+      ctx.lineTo(this.coupledAssembly.x, this.coupledAssembly.groundY - 10);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
 
     // Drive belt / coupling between flywheels
     ctx.strokeStyle = active ? '#00f5d4' : '#38bdf8';

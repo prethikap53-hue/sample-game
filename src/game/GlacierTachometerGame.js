@@ -179,6 +179,7 @@ export class GlacierTachometerGame {
       new CrevasseTachometerAssembly(520, this.groundY),
       new CrevasseTachometerAssembly(1080, this.groundY),
     ];
+    this.assemblies[0].coupleWith(this.assemblies[1]);
     this.spawnTimer = 0;
     this.spawnInterval = 1.2;
   }
