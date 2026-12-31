@@ -1,3 +1,4 @@
+import { AudioManager } from '../engine/AudioManager.js';
 import { Collision } from '../engine/Collision.js';
 import { AlpineEnvironment } from './AlpineEnvironment.js';
 import { CrevasseTachometerAssembly } from './CrevasseTachometerAssembly.js';
@@ -54,6 +55,7 @@ export class GlacierTachometerGame {
     this.alpineEnv = new AlpineEnvironment(this.width, this.height);
     this.windSystem = new WindGustSystem(this.width, this.height);
     this.hud = new GameHUD(this.width, this.height);
+    this.audio = new AudioManager();
     this.level1 = new Level1FrozenFoundations(this.width, this.height, this.groundY);
 
     this._registerStates();
@@ -74,6 +76,7 @@ export class GlacierTachometerGame {
     states.register('playing', {
       enter: () => {
         this._resetRun();
+        this.audio.startWinterMusic();
       },
       update: (dt) => {
         if (
@@ -260,7 +263,14 @@ export class GlacierTachometerGame {
     const { input, states } = this.engine;
     this.elapsedTime += dt;
 
+    if (input.wasKeyJustPressed('KeyM')) this.audio.toggleMute();
+    if (input.wasKeyJustPressed('Minus')) this.audio.setVolume(this.audio.volume - 0.1);
+    if (input.wasKeyJustPressed('Equal')) this.audio.setVolume(this.audio.volume + 0.1);
+
     this.player.update(dt, input, this.groundY, this.width);
+    if (this.player.state === 'walking' || this.player.state === 'running') {
+      this.audio.playFootstep(this.player.state === 'running');
+    }
 
     // RPM scales with horizontal movement & sprint
     const speedRatio = Math.min(1, Math.abs(this.player.vx) / this.player.runSpeed);
@@ -286,6 +296,7 @@ export class GlacierTachometerGame {
         return;
       }
       if (this.level2.bothStabilizedTimer >= this.level2.requiredHoldTime) {
+        this.audio.playVictory();
         states.change('levelcomplete');
         return;
       }
@@ -296,9 +307,16 @@ export class GlacierTachometerGame {
     for (let i = this.assemblies.length - 1; i >= 0; i--) {
       const asm = this.assemblies[i];
       asm.update(dt, worldScroll * 0.85 * dt, playerBounds, controls);
+      if (asm.playerNearby && (controls.drive || controls.brake)) {
+        this.audio.playFlywheelInteract(asm.rpm / asm.maxRpm);
+      }
+      if (asm.rpm >= asm.redlineRpm) {
+        this.audio.playRedlineAlert();
+      }
       if (asm.rpm > this.peakRpm) this.peakRpm = asm.rpm;
       if (asm.failed) {
         this.failureReason = 'FLYWHEEL REDLINE FAILURE';
+        this.audio.playFailure();
         states.change('gameover');
         return;
       }
@@ -312,6 +330,7 @@ export class GlacierTachometerGame {
       this.currentLevel === 1 &&
       this.level1.currentStepIndex >= this.level1.tutorialSteps.length
     ) {
+      this.audio.playVictory();
       states.change('levelcomplete');
       return;
     }
@@ -337,6 +356,8 @@ export class GlacierTachometerGame {
       obs.x -= obs.speed * speedMultiplier * dt;
 
       if (Collision.rectRect(playerBounds, obs)) {
+        this.audio.playCollision();
+        this.audio.playFailure();
         states.change('gameover');
         return;
       }
