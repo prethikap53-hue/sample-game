@@ -1,6 +1,7 @@
 import { Collision } from '../engine/Collision.js';
 import { AlpineEnvironment } from './AlpineEnvironment.js';
 import { MainMenuScene } from './MainMenuScene.js';
+import { PlayerCharacter } from './PlayerCharacter.js';
 
 /**
  * Glacier Tachometer game states and gameplay logic.
@@ -24,13 +25,8 @@ export class GlacierTachometerGame {
     this.maxRpm = 8000;
     this.redlineRpm = 6500;
 
-    this.player = {
-      x: 180,
-      y: this.height / 2,
-      radius: 22,
-      vy: 0,
-      speed: 380,
-    };
+    this.groundY = this.height - 95;
+    this.player = new PlayerCharacter(200, this.groundY);
 
     /** @type {Array<{ x: number, y: number, width: number, height: number, speed: number }>} */
     this.obstacles = [];
@@ -172,8 +168,7 @@ export class GlacierTachometerGame {
   _resetRun() {
     this.score = 0;
     this.rpm = 2000;
-    this.player.y = this.height / 2;
-    this.player.vy = 0;
+    this.player = new PlayerCharacter(200, this.groundY);
     this.obstacles = [];
     this.spawnTimer = 0;
     this.spawnInterval = 1.2;
@@ -182,57 +177,39 @@ export class GlacierTachometerGame {
   _updatePlaying(dt) {
     const { input, states } = this.engine;
 
-    // Steering input (keyboard or pointer)
-    let moveDir = 0;
-    if (input.isKeyDown('ArrowUp') || input.isKeyDown('KeyW')) moveDir -= 1;
-    if (input.isKeyDown('ArrowDown') || input.isKeyDown('KeyS')) moveDir += 1;
+    this.player.update(dt, input, this.groundY, this.width);
 
-    if (input.pointer.isDown) {
-      const diff = input.pointer.y - this.player.y;
-      if (Math.abs(diff) > 8) {
-        moveDir = Math.sign(diff);
-      }
-    }
-
-    this.player.y += moveDir * this.player.speed * dt;
-    this.player.y = Math.max(
-      this.player.radius + 16,
-      Math.min(this.height - this.player.radius - 16, this.player.y)
-    );
-
-    // RPM / Boost mechanic
-    const boosting = input.isKeyDown('Space');
-    if (boosting) {
-      this.rpm = Math.min(this.maxRpm, this.rpm + 4500 * dt);
-    } else {
-      this.rpm = Math.max(1800, this.rpm - 2200 * dt);
-    }
+    // RPM scales with horizontal movement & sprint
+    const speedRatio = Math.min(1, Math.abs(this.player.vx) / this.player.runSpeed);
+    const targetRpm = 1800 + speedRatio * (this.maxRpm - 1800);
+    this.rpm += (targetRpm - this.rpm) * Math.min(1, dt * 6);
 
     const speedMultiplier = 0.6 + (this.rpm / this.maxRpm) * 1.6;
     this.score += 120 * speedMultiplier * dt;
     this.alpineEnv.update(dt, 180 * speedMultiplier);
 
-    // Spawn icebergs
+    // Spawn icebergs on the alpine floor
     this.spawnTimer += dt * speedMultiplier;
     if (this.spawnTimer >= this.spawnInterval) {
       this.spawnTimer = 0;
-      const h = 50 + Math.random() * 110;
-      const w = 36 + Math.random() * 44;
+      const h = 42 + Math.random() * 48;
+      const w = 32 + Math.random() * 34;
       this.obstacles.push({
         x: this.width + w,
-        y: 20 + Math.random() * (this.height - h - 40),
+        y: this.groundY - h,
         width: w,
         height: h,
-        speed: 320 + Math.random() * 120,
+        speed: 280 + Math.random() * 110,
       });
     }
 
     // Update obstacles & check collisions
+    const playerBounds = this.player.getBounds();
     for (let i = this.obstacles.length - 1; i >= 0; i--) {
       const obs = this.obstacles[i];
       obs.x -= obs.speed * speedMultiplier * dt;
 
-      if (Collision.circleRect(this.player, obs)) {
+      if (Collision.rectRect(playerBounds, obs)) {
         states.change('gameover');
         return;
       }
@@ -248,26 +225,7 @@ export class GlacierTachometerGame {
   }
 
   _drawPlayer(ctx) {
-    ctx.save();
-    ctx.translate(this.player.x, this.player.y);
-
-    // Thruster glow
-    const glowSize = 12 + (this.rpm / this.maxRpm) * 20;
-    ctx.fillStyle = this.rpm >= this.redlineRpm ? '#ff595e' : '#00f5d4';
-    ctx.beginPath();
-    ctx.arc(-this.player.radius - 4, 0, glowSize * 0.45, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Sled / craft body
-    ctx.fillStyle = '#e0f7ff';
-    ctx.beginPath();
-    ctx.arc(0, 0, this.player.radius, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.strokeStyle = '#38bdf8';
-    ctx.lineWidth = 3;
-    ctx.stroke();
-    ctx.restore();
+    this.player.render(ctx);
   }
 
   _drawObstacles(ctx) {
