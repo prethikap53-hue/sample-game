@@ -1,6 +1,7 @@
 import { Collision } from '../engine/Collision.js';
 import { AlpineEnvironment } from './AlpineEnvironment.js';
 import { CrevasseTachometerAssembly } from './CrevasseTachometerAssembly.js';
+import { GameHUD } from './GameHUD.js';
 import { MainMenuScene } from './MainMenuScene.js';
 import { PlayerCharacter } from './PlayerCharacter.js';
 import { WindGustSystem } from './WindGustSystem.js';
@@ -23,6 +24,7 @@ export class GlacierTachometerGame {
     this.height = engine.scaler.logicalHeight;
 
     this.score = 0;
+    this.elapsedTime = 0;
     this.rpm = 1200; // 0 - 8000 RPM
     this.maxRpm = 8000;
     this.redlineRpm = 6500;
@@ -47,6 +49,7 @@ export class GlacierTachometerGame {
 
     this.alpineEnv = new AlpineEnvironment(this.width, this.height);
     this.windSystem = new WindGustSystem(this.width, this.height);
+    this.hud = new GameHUD(this.width, this.height);
 
     this._registerStates();
   }
@@ -173,6 +176,7 @@ export class GlacierTachometerGame {
 
   _resetRun() {
     this.score = 0;
+    this.elapsedTime = 0;
     this.rpm = 2000;
     this.failureReason = 'ENGINE STALLED';
     this.player = new PlayerCharacter(200, this.groundY);
@@ -189,6 +193,7 @@ export class GlacierTachometerGame {
 
   _updatePlaying(dt) {
     const { input, states } = this.engine;
+    this.elapsedTime += dt;
 
     this.player.update(dt, input, this.groundY, this.width);
 
@@ -276,68 +281,21 @@ export class GlacierTachometerGame {
   }
 
   _drawTachometerHUD(ctx) {
-    const cx = 110;
-    const cy = this.height - 95;
-    const r = 68;
+    const activeAsm = this.assemblies.reduce((best, a) => (a.rpm > best.rpm ? a : best), this.assemblies[0]);
+    const displayRpm = activeAsm ? Math.max(this.rpm, activeAsm.rpm) : this.rpm;
+    const tokensCollected = this.windSystem.tokens.filter((t) => t.collected).length;
 
-    // Gauge dial
-    ctx.save();
-    ctx.fillStyle = 'rgba(7, 19, 31, 0.78)';
-    ctx.beginPath();
-    ctx.arc(cx, cy, r + 8, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Arc background
-    const startAngle = Math.PI * 0.75;
-    const endAngle = Math.PI * 2.25;
-    ctx.strokeStyle = '#1e3a5f';
-    ctx.lineWidth = 10;
-    ctx.beginPath();
-    ctx.arc(cx, cy, r - 6, startAngle, endAngle);
-    ctx.stroke();
-
-    // Redline arc
-    const redStart = startAngle + (this.redlineRpm / this.maxRpm) * (endAngle - startAngle);
-    ctx.strokeStyle = '#ff595e';
-    ctx.lineWidth = 10;
-    ctx.beginPath();
-    ctx.arc(cx, cy, r - 6, redStart, endAngle);
-    ctx.stroke();
-
-    // Needle
-    const ratio = Math.min(1, Math.max(0, this.rpm / this.maxRpm));
-    const needleAngle = startAngle + ratio * (endAngle - startAngle);
-    ctx.strokeStyle = '#00f5d4';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(cx, cy);
-    ctx.lineTo(
-      cx + Math.cos(needleAngle) * (r - 14),
-      cy + Math.sin(needleAngle) * (r - 14)
-    );
-    ctx.stroke();
-
-    // Center cap & RPM text
-    ctx.fillStyle = '#e0f7ff';
-    ctx.beginPath();
-    ctx.arc(cx, cy, 5, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.font = 'bold 14px system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(`${Math.round(this.rpm)} RPM`, cx, cy + 32);
-    ctx.restore();
-
-    // Score & FPS
-    ctx.fillStyle = '#e0f7ff';
-    ctx.font = 'bold 24px system-ui, sans-serif';
-    ctx.textAlign = 'left';
-    ctx.fillText(`Distance: ${Math.floor(this.score)} m`, 28, 42);
-
-    ctx.fillStyle = '#8ecae6';
-    ctx.font = '14px system-ui, sans-serif';
-    ctx.textAlign = 'right';
-    ctx.fillText(`FPS: ${this.engine.loop.fps}`, this.width - 24, 34);
+    this.hud.render(ctx, {
+      rpm: displayRpm,
+      maxRpm: this.maxRpm,
+      redlineRpm: this.redlineRpm,
+      score: this.score,
+      elapsedTime: this.elapsedTime,
+      fps: this.engine.loop.fps,
+      tokensCollected,
+      tokensTotal: this.windSystem.tokens.length,
+      bridgeEngaged: activeAsm ? activeAsm.rpm > 3000 : false,
+    });
   }
 
   _drawCenteredText(ctx, text, y, size, color) {
