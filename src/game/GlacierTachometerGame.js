@@ -27,6 +27,8 @@ export class GlacierTachometerGame {
     this.score = 0;
     this.elapsedTime = 0;
     this.rpm = 1200; // 0 - 8000 RPM
+    this.peakRpm = 2000;
+    this.currentLevel = 1;
     this.maxRpm = 8000;
     this.redlineRpm = 6500;
     this.failureReason = 'ENGINE STALLED';
@@ -139,13 +141,57 @@ export class GlacierTachometerGame {
       },
     });
 
+    states.register('levelcomplete', {
+      update: () => {
+        const { input } = this.engine;
+        const btn = { x: this.width / 2 - 160, y: this.height * 0.72, width: 320, height: 54 };
+        const clicked = input.pointer.justPressed && Collision.pointInRect(input.pointer.x, input.pointer.y, btn);
+        if (clicked || input.wasKeyJustPressed('Space') || input.wasKeyJustPressed('Enter')) {
+          this.currentLevel = 2;
+          states.change('playing');
+        }
+      },
+      render: (ctx) => {
+        this._drawBackground(ctx);
+        ctx.fillStyle = 'rgba(4, 16, 29, 0.82)';
+        ctx.fillRect(0, 0, this.width, this.height);
+
+        this._drawCenteredText(ctx, 'LEVEL 1 COMPLETE / YOU WIN!', this.height * 0.24, 48, '#00f5d4');
+        this._drawCenteredText(ctx, `Score: ${Math.floor(this.score)} m`, this.height * 0.36, 28, '#e0f7ff');
+        this._drawCenteredText(
+          ctx,
+          `Peak Flywheel Speed: ${Math.round(this.peakRpm)} RPM  |  Time: ${this.elapsedTime.toFixed(1)}s`,
+          this.height * 0.45,
+          22,
+          '#8ecae6'
+        );
+        const tokensCollected = this.windSystem.tokens.filter((t) => t.collected).length;
+        this._drawCenteredText(
+          ctx,
+          `Tokens Protected: ${tokensCollected} / ${this.windSystem.tokens.length}`,
+          this.height * 0.53,
+          22,
+          '#ffbe0b'
+        );
+
+        // CONTINUE TO LEVEL 2 button
+        const bx = this.width / 2 - 160;
+        const by = this.height * 0.72;
+        ctx.fillStyle = '#0ea5e9';
+        ctx.strokeStyle = '#e0f7ff';
+        ctx.lineWidth = 2;
+        ctx.fillRect(bx, by, 320, 54);
+        ctx.strokeRect(bx, by, 320, 54);
+        this._drawCenteredText(ctx, 'CONTINUE TO LEVEL 2', by + 27, 20, '#e0f7ff');
+      },
+    });
+
     states.register('gameover', {
       update: () => {
-        if (
-          this.engine.input.wasKeyJustPressed('Space') ||
-          this.engine.input.wasKeyJustPressed('Enter') ||
-          this.engine.input.pointer.justPressed
-        ) {
+        const { input } = this.engine;
+        const btn = { x: this.width / 2 - 140, y: this.height * 0.64, width: 280, height: 52 };
+        const clicked = input.pointer.justPressed && Collision.pointInRect(input.pointer.x, input.pointer.y, btn);
+        if (clicked || input.wasKeyJustPressed('Space') || input.wasKeyJustPressed('Enter')) {
           states.change('playing');
         }
       },
@@ -154,24 +200,27 @@ export class GlacierTachometerGame {
         this._drawObstacles(ctx);
         this._drawPlayer(ctx);
 
-        ctx.fillStyle = 'rgba(7, 19, 31, 0.75)';
+        ctx.fillStyle = 'rgba(7, 19, 31, 0.8)';
         ctx.fillRect(0, 0, this.width, this.height);
 
-        this._drawCenteredText(ctx, this.failureReason, this.height * 0.36, 50, '#ff595e');
+        this._drawCenteredText(ctx, 'OUT / GAME OVER', this.height * 0.30, 52, '#ff595e');
+        this._drawCenteredText(ctx, this.failureReason, this.height * 0.40, 24, '#ffbe0b');
         this._drawCenteredText(
           ctx,
-          `Distance: ${Math.floor(this.score)} m`,
-          this.height * 0.48,
-          30,
+          `Score: ${Math.floor(this.score)} m  |  Peak RPM: ${Math.round(this.peakRpm)}`,
+          this.height * 0.50,
+          24,
           '#e0f7ff'
         );
-        this._drawCenteredText(
-          ctx,
-          'Press SPACE or Click to Retry',
-          this.height * 0.60,
-          26,
-          '#00f5d4'
-        );
+
+        const bx = this.width / 2 - 140;
+        const by = this.height * 0.64;
+        ctx.fillStyle = '#ff595e';
+        ctx.strokeStyle = '#e0f7ff';
+        ctx.lineWidth = 2;
+        ctx.fillRect(bx, by, 280, 52);
+        ctx.strokeRect(bx, by, 280, 52);
+        this._drawCenteredText(ctx, 'RESTART', by + 26, 22, '#e0f7ff');
       },
     });
   }
@@ -180,6 +229,7 @@ export class GlacierTachometerGame {
     this.score = 0;
     this.elapsedTime = 0;
     this.rpm = 2000;
+    this.peakRpm = 2000;
     this.failureReason = 'ENGINE STALLED';
     this.player = new PlayerCharacter(200, this.groundY);
     this.obstacles = [];
@@ -221,6 +271,7 @@ export class GlacierTachometerGame {
     for (let i = this.assemblies.length - 1; i >= 0; i--) {
       const asm = this.assemblies[i];
       asm.update(dt, worldScroll * 0.85 * dt, playerBounds, controls);
+      if (asm.rpm > this.peakRpm) this.peakRpm = asm.rpm;
       if (asm.failed) {
         this.failureReason = 'FLYWHEEL REDLINE FAILURE';
         states.change('gameover');
@@ -229,6 +280,15 @@ export class GlacierTachometerGame {
       if (asm.x < -160) {
         asm.x = this.width + 240 + Math.random() * 200;
       }
+    }
+
+    // Check Level 1 completion
+    if (
+      this.currentLevel === 1 &&
+      this.level1.currentStepIndex >= this.level1.tutorialSteps.length
+    ) {
+      states.change('levelcomplete');
+      return;
     }
 
     // Spawn icebergs on the alpine floor
