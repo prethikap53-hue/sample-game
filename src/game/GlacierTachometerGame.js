@@ -25,6 +25,7 @@ export class GlacierTachometerGame {
     this.rpm = 1200; // 0 - 8000 RPM
     this.maxRpm = 8000;
     this.redlineRpm = 6500;
+    this.failureReason = 'ENGINE STALLED';
 
     this.groundY = this.height - 95;
     this.player = new PlayerCharacter(200, this.groundY);
@@ -149,7 +150,7 @@ export class GlacierTachometerGame {
         ctx.fillStyle = 'rgba(7, 19, 31, 0.75)';
         ctx.fillRect(0, 0, this.width, this.height);
 
-        this._drawCenteredText(ctx, 'ENGINE STALLED', this.height * 0.36, 54, '#ff595e');
+        this._drawCenteredText(ctx, this.failureReason, this.height * 0.36, 50, '#ff595e');
         this._drawCenteredText(
           ctx,
           `Distance: ${Math.floor(this.score)} m`,
@@ -171,6 +172,7 @@ export class GlacierTachometerGame {
   _resetRun() {
     this.score = 0;
     this.rpm = 2000;
+    this.failureReason = 'ENGINE STALLED';
     this.player = new PlayerCharacter(200, this.groundY);
     this.obstacles = [];
     this.assemblies = [
@@ -205,6 +207,11 @@ export class GlacierTachometerGame {
     for (let i = this.assemblies.length - 1; i >= 0; i--) {
       const asm = this.assemblies[i];
       asm.update(dt, worldScroll * 0.85 * dt, playerBounds, controls);
+      if (asm.failed) {
+        this.failureReason = 'FLYWHEEL REDLINE FAILURE';
+        states.change('gameover');
+        return;
+      }
       if (asm.x < -160) {
         asm.x = this.width + 240 + Math.random() * 200;
       }

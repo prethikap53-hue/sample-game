@@ -28,6 +28,10 @@ export class CrevasseTachometerAssembly {
 
     this.rpm = (Math.abs(this.omegaPrimary) * 60) / (Math.PI * 2);
     this.maxRpm = 8000;
+    this.redlineRpm = 6200;
+    this.redlineFailureDuration = 2.5; // seconds in redline before failure
+    this.redlineTimer = 0;
+    this.failed = false;
 
     this.bridgeExtended = 0.1;
     this.anglePrimary = 0;
@@ -80,6 +84,19 @@ export class CrevasseTachometerAssembly {
 
     // Convert angular velocity (rad/s) to RPM
     this.rpm = (this.omegaPrimary * 60) / (Math.PI * 2);
+
+    // Redline safety limit & failure timer
+    if (this.rpm >= this.redlineRpm) {
+      this.redlineTimer += dt;
+      if (this.redlineTimer >= this.redlineFailureDuration) {
+        this.failed = true;
+        this.omegaPrimary = 0;
+        this.omegaSecondary = 0;
+        this.rpm = 0;
+      }
+    } else {
+      this.redlineTimer = Math.max(0, this.redlineTimer - dt * 0.8);
+    }
 
     // Bridge extension is directly driven by flywheel speed
     const targetBridge = Math.min(1, this.rpm / 5500);
@@ -175,20 +192,42 @@ export class CrevasseTachometerAssembly {
   }
 
   _drawSpeedIndicator(ctx, cx, cy, r) {
-    ctx.fillStyle = 'rgba(7, 19, 31, 0.9)';
+    const inRedline = this.rpm >= this.redlineRpm;
+    const redlineRatio = Math.min(1, this.redlineTimer / this.redlineFailureDuration);
+
+    ctx.fillStyle = inRedline ? 'rgba(60, 10, 18, 0.92)' : 'rgba(7, 19, 31, 0.9)';
     ctx.beginPath();
     ctx.arc(cx, cy, r, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = '#38bdf8';
+    ctx.strokeStyle = inRedline ? '#ff595e' : '#38bdf8';
     ctx.lineWidth = 2;
     ctx.stroke();
 
     const startA = Math.PI * 0.75;
     const endA = Math.PI * 2.25;
-    const ratio = Math.min(1, Math.max(0, this.rpm / this.maxRpm));
-    const needleA = startA + ratio * (endA - startA);
 
-    ctx.strokeStyle = this.rpm > 6000 ? '#ff595e' : '#00f5d4';
+    // Redline zone arc
+    const redStartA = startA + (this.redlineRpm / this.maxRpm) * (endA - startA);
+    ctx.strokeStyle = '#ff595e';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r - 3, redStartA, endA);
+    ctx.stroke();
+
+    // Redline failure progress ring
+    if (redlineRatio > 0) {
+      ctx.strokeStyle = '#ffbe0b';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r + 4, -Math.PI / 2, -Math.PI / 2 + redlineRatio * Math.PI * 2);
+      ctx.stroke();
+    }
+
+    const ratio = Math.min(1, Math.max(0, this.rpm / this.maxRpm));
+    const jitter = inRedline ? (Math.random() - 0.5) * 0.12 : 0;
+    const needleA = startA + ratio * (endA - startA) + jitter;
+
+    ctx.strokeStyle = inRedline ? '#ff595e' : '#00f5d4';
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(cx, cy);
