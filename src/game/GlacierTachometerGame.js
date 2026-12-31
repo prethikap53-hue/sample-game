@@ -1,4 +1,5 @@
 import { Collision } from '../engine/Collision.js';
+import { MainMenuScene } from './MainMenuScene.js';
 
 /**
  * Glacier Tachometer game states and gameplay logic.
@@ -35,6 +36,13 @@ export class GlacierTachometerGame {
     this.spawnTimer = 0;
     this.spawnInterval = 1.2;
 
+    this.mainMenu = new MainMenuScene({
+      width: this.width,
+      height: this.height,
+      input: engine.input,
+      onPlay: () => engine.states.change('playing'),
+    });
+
     this._registerStates();
   }
 
@@ -42,32 +50,11 @@ export class GlacierTachometerGame {
     const { states } = this.engine;
 
     states.register('menu', {
-      update: () => {
-        if (
-          this.engine.input.wasKeyJustPressed('Space') ||
-          this.engine.input.wasKeyJustPressed('Enter') ||
-          this.engine.input.pointer.justPressed
-        ) {
-          states.change('playing');
-        }
+      update: (dt) => {
+        this.mainMenu.update(dt);
       },
       render: (ctx) => {
-        this._drawBackground(ctx);
-        this._drawCenteredText(ctx, 'GLACIER TACHOMETER', this.height * 0.36, 56, '#e0f7ff');
-        this._drawCenteredText(
-          ctx,
-          'W/S or Up/Down to steer  |  SPACE to boost RPM  |  P to pause',
-          this.height * 0.48,
-          22,
-          '#8ecae6'
-        );
-        this._drawCenteredText(
-          ctx,
-          'Press SPACE or Click to Launch',
-          this.height * 0.62,
-          28,
-          '#00f5d4'
-        );
+        this.mainMenu.render(ctx);
       },
     });
 
