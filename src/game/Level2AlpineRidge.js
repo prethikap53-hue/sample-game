@@ -16,6 +16,16 @@ export class Level2AlpineRidge {
     this.name = 'LEVEL 2: ALPINE RIDGE';
     this.time = 0;
 
+    // Dual-target flywheel challenge & stricter timing
+    this.timeLimit = 45.0; // seconds
+    this.timedOut = false;
+    this.laneATarget = { min: 3800, max: 5200 };
+    this.laneBTarget = { min: 4500, max: 5900 };
+    this.laneAInTarget = false;
+    this.laneBInTarget = false;
+    this.bothStabilizedTimer = 0;
+    this.requiredHoldTime = 3.0; // hold both lanes simultaneously for 3s
+
     // Split upper lane & exposed ledges (no guardrails)
     this.upperLane = { x: 180, y: 430, width: 420, height: 18 };
     this.exposedLedges = [
@@ -37,8 +47,25 @@ export class Level2AlpineRidge {
     ];
   }
 
-  update(dt) {
+  update(dt, assemblies = []) {
     this.time += dt;
+    this.timeLimit = Math.max(0, this.timeLimit - dt);
+    if (this.timeLimit <= 0) {
+      this.timedOut = true;
+    }
+
+    if (assemblies.length >= 3) {
+      const a = assemblies[0];
+      const b = assemblies[2];
+      this.laneAInTarget = a.rpm >= this.laneATarget.min && a.rpm <= this.laneATarget.max;
+      this.laneBInTarget = b.rpm >= this.laneBTarget.min && b.rpm <= this.laneBTarget.max;
+
+      if (this.laneAInTarget && this.laneBInTarget) {
+        this.bothStabilizedTimer += dt;
+      } else {
+        this.bothStabilizedTimer = Math.max(0, this.bothStabilizedTimer - dt * 0.5);
+      }
+    }
   }
 
   render(ctx) {
@@ -82,11 +109,32 @@ export class Level2AlpineRidge {
       ctx.fill();
     }
 
-    // Level 2 badge
+    // Level 2 badge & dual-target challenge HUD
     ctx.fillStyle = '#00f5d4';
     ctx.font = 'bold 13px system-ui, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(this.name, this.width / 2, 108);
+    ctx.fillText(
+      `${this.name}  |  TIME LEFT: ${this.timeLimit.toFixed(1)}s`,
+      this.width / 2,
+      108
+    );
+
+    const bw = 640;
+    const bx = this.width / 2 - bw / 2;
+    const by = this.height - 64;
+    ctx.fillStyle = 'rgba(7, 19, 31, 0.88)';
+    ctx.strokeStyle = this.laneAInTarget && this.laneBInTarget ? '#00f5d4' : '#38bdf8';
+    ctx.lineWidth = 2;
+    ctx.fillRect(bx, by, bw, 40);
+    ctx.strokeRect(bx, by, bw, 40);
+
+    ctx.fillStyle = '#e0f7ff';
+    ctx.font = 'bold 13px system-ui, sans-serif';
+    ctx.fillText(
+      `LANE A (3800-5200): ${this.laneAInTarget ? 'OK' : 'ADJUST'}   |   LANE B (4500-5900): ${this.laneBInTarget ? 'OK' : 'ADJUST'}   |   HOLD: ${this.bothStabilizedTimer.toFixed(1)}/${this.requiredHoldTime}s`,
+      this.width / 2,
+      by + 25
+    );
 
     ctx.restore();
   }

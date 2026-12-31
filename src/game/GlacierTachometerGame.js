@@ -279,7 +279,16 @@ export class GlacierTachometerGame {
     const playerBounds = this.player.getBounds();
     this.score += this.windSystem.update(dt, playerBounds);
     if (this.currentLevel === 2) {
-      this.level2.update(dt);
+      this.level2.update(dt, this.assemblies);
+      if (this.level2.timedOut) {
+        this.failureReason = 'TIME EXPIRED - DUAL LANES UNSTABLE';
+        states.change('gameover');
+        return;
+      }
+      if (this.level2.bothStabilizedTimer >= this.level2.requiredHoldTime) {
+        states.change('levelcomplete');
+        return;
+      }
     } else {
       this.level1.update(input, this.assemblies);
     }
