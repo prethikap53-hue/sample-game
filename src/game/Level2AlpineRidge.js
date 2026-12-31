@@ -33,6 +33,15 @@ export class Level2AlpineRidge {
       { x: 960, y: 350, width: 120, height: 16 },
     ];
 
+    // Limited safety platforms (only 2 small guarded zones)
+    this.safetyPlatforms = [
+      { x: 240, y: 380, width: 80, height: 14 },
+      { x: 520, y: 340, width: 80, height: 14 },
+    ];
+
+    // Challenge sequence stage (1: Dual-Lane Sync, 2: Overdrive & Token Protection)
+    this.challengeStage = 1;
+
     // Narrow ice bridges spanning crevasses
     this.narrowBridges = [
       { x: 610, y: 430, width: 85, height: 10 },
@@ -62,6 +71,9 @@ export class Level2AlpineRidge {
 
       if (this.laneAInTarget && this.laneBInTarget) {
         this.bothStabilizedTimer += dt;
+        if (this.bothStabilizedTimer >= this.requiredHoldTime && this.challengeStage === 1) {
+          this.challengeStage = 2;
+        }
       } else {
         this.bothStabilizedTimer = Math.max(0, this.bothStabilizedTimer - dt * 0.5);
       }
@@ -94,6 +106,15 @@ export class Level2AlpineRidge {
       ctx.strokeStyle = '#bae6fd';
       ctx.lineWidth = 1.5;
       ctx.strokeRect(l.x, l.y, l.width, l.height);
+    }
+
+    // Limited safety platforms with short guardrails
+    for (const sp of this.safetyPlatforms) {
+      ctx.fillStyle = '#0ea5e9';
+      ctx.fillRect(sp.x, sp.y, sp.width, sp.height);
+      ctx.fillStyle = '#00f5d4';
+      ctx.fillRect(sp.x, sp.y - 12, 4, 12);
+      ctx.fillRect(sp.x + sp.width - 4, sp.y - 12, 4, 12);
     }
 
     // Moving snow cornices

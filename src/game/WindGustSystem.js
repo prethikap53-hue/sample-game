@@ -46,14 +46,15 @@ export class WindGustSystem {
     if (this.phaseTimer <= 0) {
       if (this.phase === 'calm') {
         this.phase = 'warning';
-        this.phaseTimer = 2.0;
+        this.phaseTimer = 2.0; // Fair 2s warning before every gust
         this.windDirection = Math.random() < 0.5 ? -1 : 1;
+        this.windForce = 380 + Math.random() * 240; // Unpredictable gust strength
       } else if (this.phase === 'warning') {
         this.phase = 'gust';
-        this.phaseTimer = 3.0;
+        this.phaseTimer = 2.2 + Math.random() * 1.6;
       } else {
         this.phase = 'calm';
-        this.phaseTimer = 5.5;
+        this.phaseTimer = 3.5 + Math.random() * 3.0;
       }
     }
 
