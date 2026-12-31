@@ -3,6 +3,7 @@ import { AlpineEnvironment } from './AlpineEnvironment.js';
 import { CrevasseTachometerAssembly } from './CrevasseTachometerAssembly.js';
 import { GameHUD } from './GameHUD.js';
 import { Level1FrozenFoundations } from './Level1FrozenFoundations.js';
+import { Level2AlpineRidge } from './Level2AlpineRidge.js';
 import { MainMenuScene } from './MainMenuScene.js';
 import { PlayerCharacter } from './PlayerCharacter.js';
 import { WindGustSystem } from './WindGustSystem.js';
@@ -233,13 +234,24 @@ export class GlacierTachometerGame {
     this.failureReason = 'ENGINE STALLED';
     this.player = new PlayerCharacter(200, this.groundY);
     this.obstacles = [];
-    this.assemblies = [
-      new CrevasseTachometerAssembly(520, this.groundY),
-      new CrevasseTachometerAssembly(1080, this.groundY),
-    ];
-    this.assemblies[0].coupleWith(this.assemblies[1]);
+    if (this.currentLevel === 2) {
+      this.assemblies = [
+        new CrevasseTachometerAssembly(340, this.groundY),
+        new CrevasseTachometerAssembly(720, this.groundY),
+        new CrevasseTachometerAssembly(1080, this.groundY),
+      ];
+      this.assemblies[0].coupleWith(this.assemblies[1]);
+      this.assemblies[1].coupleWith(this.assemblies[2]);
+    } else {
+      this.assemblies = [
+        new CrevasseTachometerAssembly(520, this.groundY),
+        new CrevasseTachometerAssembly(1080, this.groundY),
+      ];
+      this.assemblies[0].coupleWith(this.assemblies[1]);
+    }
     this.windSystem = new WindGustSystem(this.width, this.height);
     this.level1 = new Level1FrozenFoundations(this.width, this.height, this.groundY);
+    this.level2 = new Level2AlpineRidge(this.width, this.height, this.groundY);
     this.spawnTimer = 0;
     this.spawnInterval = 1.2;
   }
@@ -266,7 +278,11 @@ export class GlacierTachometerGame {
     };
     const playerBounds = this.player.getBounds();
     this.score += this.windSystem.update(dt, playerBounds);
-    this.level1.update(input, this.assemblies);
+    if (this.currentLevel === 2) {
+      this.level2.update(dt);
+    } else {
+      this.level1.update(input, this.assemblies);
+    }
 
     for (let i = this.assemblies.length - 1; i >= 0; i--) {
       const asm = this.assemblies[i];
@@ -331,7 +347,11 @@ export class GlacierTachometerGame {
   }
 
   _drawObstacles(ctx) {
-    this.level1.render(ctx);
+    if (this.currentLevel === 2) {
+      this.level2.render(ctx);
+    } else {
+      this.level1.render(ctx);
+    }
     for (const asm of this.assemblies) {
       asm.render(ctx);
     }
