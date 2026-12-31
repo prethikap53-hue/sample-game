@@ -198,6 +198,9 @@ export class GlacierTachometerGame {
         const clicked = input.pointer.justPressed && Collision.pointInRect(input.pointer.x, input.pointer.y, btn);
         if (clicked || input.wasKeyJustPressed('Space') || input.wasKeyJustPressed('Enter')) {
           states.change('playing');
+        } else if (input.wasKeyJustPressed('KeyM')) {
+          this.currentLevel = 1;
+          states.change('menu');
         }
       },
       render: (ctx) => {
@@ -226,6 +229,55 @@ export class GlacierTachometerGame {
         ctx.fillRect(bx, by, 280, 52);
         ctx.strokeRect(bx, by, 280, 52);
         this._drawCenteredText(ctx, 'RESTART', by + 26, 22, '#e0f7ff');
+        this._drawCenteredText(ctx, 'Press M for Main Menu', by + 76, 16, '#8ecae6');
+      },
+    });
+
+    states.register('victory', {
+      update: () => {
+        const { input } = this.engine;
+        const btn = { x: this.width / 2 - 160, y: this.height * 0.72, width: 320, height: 54 };
+        const clicked = input.pointer.justPressed && Collision.pointInRect(input.pointer.x, input.pointer.y, btn);
+        if (clicked || input.wasKeyJustPressed('Space') || input.wasKeyJustPressed('Enter')) {
+          this.currentLevel = 1;
+          states.change('playing');
+        } else if (input.wasKeyJustPressed('KeyM')) {
+          this.currentLevel = 1;
+          states.change('menu');
+        }
+      },
+      render: (ctx) => {
+        this._drawBackground(ctx);
+        ctx.fillStyle = 'rgba(4, 16, 29, 0.86)';
+        ctx.fillRect(0, 0, this.width, this.height);
+
+        this._drawCenteredText(ctx, 'EXPEDITION COMPLETE / YOU WIN!', this.height * 0.22, 46, '#00f5d4');
+        this._drawCenteredText(ctx, `Final Score: ${Math.floor(this.score)} m  |  Local High Score: ${this.highScore} m`, this.height * 0.35, 26, '#e0f7ff');
+        this._drawCenteredText(
+          ctx,
+          `Peak Flywheel Speed: ${Math.round(this.peakRpm)} RPM  |  Completion Time: ${this.elapsedTime.toFixed(1)}s`,
+          this.height * 0.44,
+          20,
+          '#8ecae6'
+        );
+        const tokensCollected = this.windSystem.tokens.filter((t) => t.collected).length;
+        this._drawCenteredText(
+          ctx,
+          `Tokens Secured: ${tokensCollected} / ${this.windSystem.tokens.length}`,
+          this.height * 0.52,
+          20,
+          '#ffbe0b'
+        );
+
+        const bx = this.width / 2 - 160;
+        const by = this.height * 0.72;
+        ctx.fillStyle = '#0ea5e9';
+        ctx.strokeStyle = '#e0f7ff';
+        ctx.lineWidth = 2;
+        ctx.fillRect(bx, by, 320, 54);
+        ctx.strokeRect(bx, by, 320, 54);
+        this._drawCenteredText(ctx, 'PLAY AGAIN (LEVEL 1)', by + 27, 20, '#e0f7ff');
+        this._drawCenteredText(ctx, 'Press M for Main Menu', by + 78, 16, '#8ecae6');
       },
     });
   }
@@ -303,7 +355,7 @@ export class GlacierTachometerGame {
       }
       if (this.level2.bothStabilizedTimer >= this.level2.requiredHoldTime) {
         this.audio.playVictory();
-        states.change('levelcomplete');
+        states.change('victory');
         return;
       }
     } else {
