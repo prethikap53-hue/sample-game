@@ -1,7 +1,7 @@
 /**
  * Level 1: Frozen Foundations
- * Introduces basic tachometer controls, simple coupled flywheels,
- * protected ledges (with ice guardrails), and a guided tutorial.
+ * Progressively difficult speed-control objectives, simple wind events,
+ * token protection challenges, and dual-flywheel redline safety training.
  */
 export class Level1FrozenFoundations {
   /**
@@ -21,14 +21,16 @@ export class Level1FrozenFoundations {
       { x: 640, y: 410, width: 180, height: 22, guardHeight: 18 },
     ];
 
-    // Guided tutorial steps
+    // Progressive speed-control & token protection objectives
     this.tutorialSteps = [
-      { id: 'move', text: 'STEP 1: Press A / D or Arrow Keys to walk across the ice field', done: false },
-      { id: 'jump', text: 'STEP 2: Press SPACE or W to jump onto a protected ledge', done: false },
-      { id: 'drive', text: 'STEP 3: Stand near a flywheel and hold E to spin up the coupled assembly', done: false },
-      { id: 'brake', text: 'STEP 4: Hold Q near a flywheel to brake before hitting REDLINE!', done: false },
+      { id: 'move', text: 'STAGE 1: Press A / D or Arrows to move across the ice field', done: false },
+      { id: 'jump', text: 'STAGE 2: Press SPACE or W to jump onto a protected ledge', done: false },
+      { id: 'engage', text: 'STAGE 3: Hold E near a flywheel to reach 2500+ RPM', done: false },
+      { id: 'cruise', text: 'STAGE 4: Hold both coupled flywheels at 4000-5800 RPM (BELOW 6200 REDLINE!)', done: false },
+      { id: 'brake', text: 'STAGE 5: Hold Q to brake safely & collect tokens before wind gusts blow them off!', done: false },
     ];
     this.currentStepIndex = 0;
+    this.bothNearRedline = false;
   }
 
   /**
@@ -36,6 +38,8 @@ export class Level1FrozenFoundations {
    * @param {import('./CrevasseTachometerAssembly.js').CrevasseTachometerAssembly[]} assemblies
    */
   update(input, assemblies) {
+    this.bothNearRedline = assemblies.some((a) => a.rpm >= 5400);
+
     if (this.currentStepIndex >= this.tutorialSteps.length) return;
 
     const step = this.tutorialSteps[this.currentStepIndex];
@@ -58,15 +62,19 @@ export class Level1FrozenFoundations {
         step.done = true;
         this.currentStepIndex++;
       }
-    } else if (step.id === 'drive') {
-      const anyDriven = assemblies.some((a) => a.playerNearby && input.isKeyDown('KeyE'));
-      if (anyDriven) {
+    } else if (step.id === 'engage') {
+      if (assemblies.some((a) => a.rpm >= 2500)) {
+        step.done = true;
+        this.currentStepIndex++;
+      }
+    } else if (step.id === 'cruise') {
+      const allInBand = assemblies.every((a) => a.rpm >= 4000 && a.rpm < 6200);
+      if (allInBand) {
         step.done = true;
         this.currentStepIndex++;
       }
     } else if (step.id === 'brake') {
-      const anyBraked = assemblies.some((a) => a.playerNearby && input.isKeyDown('KeyQ'));
-      if (anyBraked) {
+      if (assemblies.some((a) => a.playerNearby && input.isKeyDown('KeyQ'))) {
         step.done = true;
         this.currentStepIndex++;
       }
@@ -97,21 +105,28 @@ export class Level1FrozenFoundations {
     ctx.textAlign = 'center';
     ctx.fillText(this.name, this.width / 2, 108);
 
-    // Guided tutorial banner
+    // Dual-flywheel redline safety warning
+    if (this.bothNearRedline) {
+      ctx.fillStyle = '#ff595e';
+      ctx.font = 'bold 14px system-ui, sans-serif';
+      ctx.fillText('CAUTION: KEEP BOTH FLYWHEELS BELOW 6200 RPM REDLINE (HOLD Q TO BRAKE)', this.width / 2, 130);
+    }
+
+    // Guided tutorial / progressive objective banner
     if (this.currentStepIndex < this.tutorialSteps.length) {
       const step = this.tutorialSteps[this.currentStepIndex];
-      const bw = 620;
+      const bw = 680;
       const bx = this.width / 2 - bw / 2;
       const by = this.height - 64;
 
-      ctx.fillStyle = 'rgba(7, 19, 31, 0.86)';
+      ctx.fillStyle = 'rgba(7, 19, 31, 0.88)';
       ctx.strokeStyle = '#00f5d4';
       ctx.lineWidth = 2;
       ctx.fillRect(bx, by, bw, 40);
       ctx.strokeRect(bx, by, bw, 40);
 
       ctx.fillStyle = '#e0f7ff';
-      ctx.font = 'bold 15px system-ui, sans-serif';
+      ctx.font = 'bold 14px system-ui, sans-serif';
       ctx.fillText(step.text, this.width / 2, by + 25);
     }
     ctx.restore();
