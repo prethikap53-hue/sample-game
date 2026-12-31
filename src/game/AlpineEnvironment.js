@@ -166,6 +166,10 @@ export class AlpineEnvironment {
     ctx.fillStyle = floorGrad;
     ctx.fillRect(0, floorY, this.width, this.height - floorY);
 
+    // Specular ice reflection sheen
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+    ctx.fillRect(0, floorY, this.width, 4);
+
     // Crevasses & ice bridges
     const offset = (this.scrollX * 0.85) % this.crevasseSpan;
     for (const crev of this.crevasses) {

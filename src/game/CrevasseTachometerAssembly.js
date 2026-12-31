@@ -37,6 +37,8 @@ export class CrevasseTachometerAssembly {
     this.anglePrimary = 0;
     this.angleSecondary = 0;
     this.playerNearby = false;
+    /** @type {Array<{ x: number, y: number, vx: number, vy: number, life: number }>} */
+    this.sparks = [];
 
     // Optional coupled neighbor assembly
     /** @type {CrevasseTachometerAssembly | null} */
@@ -121,6 +123,25 @@ export class CrevasseTachometerAssembly {
     // Bridge extension is directly driven by flywheel speed
     const targetBridge = Math.min(1, this.rpm / 5500);
     this.bridgeExtended += (targetBridge - this.bridgeExtended) * Math.min(1, dt * 5);
+
+    // Emit mechanical sparks at high RPM / redline
+    if (this.rpm > 4500 && Math.random() < (this.rpm >= this.redlineRpm ? 0.6 : 0.2)) {
+      this.sparks.push({
+        x: this.x - 36 + (Math.random() - 0.5) * 16,
+        y: this.groundY - 38 + (Math.random() - 0.5) * 16,
+        vx: (Math.random() - 0.5) * 160,
+        vy: -60 - Math.random() * 120,
+        life: 0.35 + Math.random() * 0.25,
+      });
+    }
+    for (let i = this.sparks.length - 1; i >= 0; i--) {
+      const s = this.sparks[i];
+      s.vy += 420 * dt;
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      s.life -= dt;
+      if (s.life <= 0) this.sparks.splice(i, 1);
+    }
   }
 
   render(ctx) {
@@ -170,8 +191,23 @@ export class CrevasseTachometerAssembly {
     }
 
     // Coupled flywheels
+    if (this.rpm > 3500) {
+      const glow = ctx.createRadialGradient(pX, pY, 4, pX, pY, 52);
+      glow.addColorStop(0, this.rpm >= this.redlineRpm ? 'rgba(255, 89, 94, 0.35)' : 'rgba(0, 245, 212, 0.25)');
+      glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(pX, pY, 52, 0, Math.PI * 2);
+      ctx.fill();
+    }
     this._drawFlywheel(ctx, pX, pY, 24, 5, this.anglePrimary, '#0ea5e9');
     this._drawFlywheel(ctx, sX, sY, 17, 4, this.angleSecondary, '#38bdf8');
+
+    // Mechanical sparks
+    for (const s of this.sparks) {
+      ctx.fillStyle = `rgba(255, 190, 11, ${Math.min(1, s.life * 2.5)})`;
+      ctx.fillRect(s.x, s.y, 3, 3);
+    }
 
     // Speed indicator dial mounted above shaft
     this._drawSpeedIndicator(ctx, this.x, baseY - 72, 20);

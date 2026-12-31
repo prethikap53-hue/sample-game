@@ -27,6 +27,7 @@ export class GlacierTachometerGame {
     this.height = engine.scaler.logicalHeight;
 
     this.score = 0;
+    this.highScore = Number(localStorage.getItem('glacier_tachometer_highscore') || 0);
     this.elapsedTime = 0;
     this.rpm = 1200; // 0 - 8000 RPM
     this.peakRpm = 2000;
@@ -161,7 +162,7 @@ export class GlacierTachometerGame {
         ctx.fillRect(0, 0, this.width, this.height);
 
         this._drawCenteredText(ctx, 'LEVEL 1 COMPLETE / YOU WIN!', this.height * 0.24, 48, '#00f5d4');
-        this._drawCenteredText(ctx, `Score: ${Math.floor(this.score)} m`, this.height * 0.36, 28, '#e0f7ff');
+        this._drawCenteredText(ctx, `Score: ${Math.floor(this.score)} m  |  Best: ${this.highScore} m`, this.height * 0.36, 28, '#e0f7ff');
         this._drawCenteredText(
           ctx,
           `Peak Flywheel Speed: ${Math.round(this.peakRpm)} RPM  |  Time: ${this.elapsedTime.toFixed(1)}s`,
@@ -211,9 +212,9 @@ export class GlacierTachometerGame {
         this._drawCenteredText(ctx, this.failureReason, this.height * 0.40, 24, '#ffbe0b');
         this._drawCenteredText(
           ctx,
-          `Score: ${Math.floor(this.score)} m  |  Peak RPM: ${Math.round(this.peakRpm)}`,
+          `Score: ${Math.floor(this.score)} m  |  Best: ${this.highScore} m  |  Peak RPM: ${Math.round(this.peakRpm)}`,
           this.height * 0.50,
-          24,
+          22,
           '#e0f7ff'
         );
 
@@ -231,6 +232,7 @@ export class GlacierTachometerGame {
 
   _resetRun() {
     this.score = 0;
+    this.highScore = Number(localStorage.getItem('glacier_tachometer_highscore') || 0);
     this.elapsedTime = 0;
     this.rpm = 2000;
     this.peakRpm = 2000;
@@ -280,6 +282,10 @@ export class GlacierTachometerGame {
     const speedMultiplier = 0.6 + (this.rpm / this.maxRpm) * 1.6;
     const worldScroll = 180 * speedMultiplier;
     this.score += 120 * speedMultiplier * dt;
+    if (this.score > this.highScore) {
+      this.highScore = Math.floor(this.score);
+      localStorage.setItem('glacier_tachometer_highscore', String(this.highScore));
+    }
     this.alpineEnv.update(dt, worldScroll);
 
     const controls = {
