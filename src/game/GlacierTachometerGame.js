@@ -2,6 +2,7 @@ import { Collision } from '../engine/Collision.js';
 import { AlpineEnvironment } from './AlpineEnvironment.js';
 import { CrevasseTachometerAssembly } from './CrevasseTachometerAssembly.js';
 import { GameHUD } from './GameHUD.js';
+import { Level1FrozenFoundations } from './Level1FrozenFoundations.js';
 import { MainMenuScene } from './MainMenuScene.js';
 import { PlayerCharacter } from './PlayerCharacter.js';
 import { WindGustSystem } from './WindGustSystem.js';
@@ -50,6 +51,7 @@ export class GlacierTachometerGame {
     this.alpineEnv = new AlpineEnvironment(this.width, this.height);
     this.windSystem = new WindGustSystem(this.width, this.height);
     this.hud = new GameHUD(this.width, this.height);
+    this.level1 = new Level1FrozenFoundations(this.width, this.height, this.groundY);
 
     this._registerStates();
   }
@@ -187,6 +189,7 @@ export class GlacierTachometerGame {
     ];
     this.assemblies[0].coupleWith(this.assemblies[1]);
     this.windSystem = new WindGustSystem(this.width, this.height);
+    this.level1 = new Level1FrozenFoundations(this.width, this.height, this.groundY);
     this.spawnTimer = 0;
     this.spawnInterval = 1.2;
   }
@@ -213,6 +216,7 @@ export class GlacierTachometerGame {
     };
     const playerBounds = this.player.getBounds();
     this.score += this.windSystem.update(dt, playerBounds);
+    this.level1.update(input, this.assemblies);
 
     for (let i = this.assemblies.length - 1; i >= 0; i--) {
       const asm = this.assemblies[i];
@@ -267,6 +271,7 @@ export class GlacierTachometerGame {
   }
 
   _drawObstacles(ctx) {
+    this.level1.render(ctx);
     for (const asm of this.assemblies) {
       asm.render(ctx);
     }
