@@ -1,4 +1,5 @@
 import { Collision } from '../engine/Collision.js';
+import { AlpineEnvironment } from './AlpineEnvironment.js';
 import { MainMenuScene } from './MainMenuScene.js';
 
 /**
@@ -42,6 +43,8 @@ export class GlacierTachometerGame {
       input: engine.input,
       onPlay: () => engine.states.change('playing'),
     });
+
+    this.alpineEnv = new AlpineEnvironment(this.width, this.height);
 
     this._registerStates();
   }
@@ -207,6 +210,7 @@ export class GlacierTachometerGame {
 
     const speedMultiplier = 0.6 + (this.rpm / this.maxRpm) * 1.6;
     this.score += 120 * speedMultiplier * dt;
+    this.alpineEnv.update(dt, 180 * speedMultiplier);
 
     // Spawn icebergs
     this.spawnTimer += dt * speedMultiplier;
@@ -240,11 +244,7 @@ export class GlacierTachometerGame {
   }
 
   _drawBackground(ctx) {
-    const grad = ctx.createLinearGradient(0, 0, 0, this.height);
-    grad.addColorStop(0, '#091a2c');
-    grad.addColorStop(1, '#123352');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, this.width, this.height);
+    this.alpineEnv.render(ctx);
   }
 
   _drawPlayer(ctx) {
