@@ -3,6 +3,7 @@ import { AlpineEnvironment } from './AlpineEnvironment.js';
 import { CrevasseTachometerAssembly } from './CrevasseTachometerAssembly.js';
 import { MainMenuScene } from './MainMenuScene.js';
 import { PlayerCharacter } from './PlayerCharacter.js';
+import { WindGustSystem } from './WindGustSystem.js';
 
 /**
  * Glacier Tachometer game states and gameplay logic.
@@ -45,6 +46,7 @@ export class GlacierTachometerGame {
     });
 
     this.alpineEnv = new AlpineEnvironment(this.width, this.height);
+    this.windSystem = new WindGustSystem(this.width, this.height);
 
     this._registerStates();
   }
@@ -180,6 +182,7 @@ export class GlacierTachometerGame {
       new CrevasseTachometerAssembly(1080, this.groundY),
     ];
     this.assemblies[0].coupleWith(this.assemblies[1]);
+    this.windSystem = new WindGustSystem(this.width, this.height);
     this.spawnTimer = 0;
     this.spawnInterval = 1.2;
   }
@@ -204,6 +207,7 @@ export class GlacierTachometerGame {
       brake: input.isKeyDown('KeyQ') || input.isKeyDown('KeyR'),
     };
     const playerBounds = this.player.getBounds();
+    this.score += this.windSystem.update(dt, playerBounds);
 
     for (let i = this.assemblies.length - 1; i >= 0; i--) {
       const asm = this.assemblies[i];
@@ -261,6 +265,7 @@ export class GlacierTachometerGame {
     for (const asm of this.assemblies) {
       asm.render(ctx);
     }
+    this.windSystem.render(ctx);
     for (const obs of this.obstacles) {
       ctx.fillStyle = '#7dd3fc';
       ctx.fillRect(obs.x, obs.y, obs.width, obs.height);
