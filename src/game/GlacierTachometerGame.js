@@ -196,13 +196,15 @@ export class GlacierTachometerGame {
     this.score += 120 * speedMultiplier * dt;
     this.alpineEnv.update(dt, worldScroll);
 
-    const interactPressed =
-      input.wasKeyJustPressed('KeyE') || input.wasKeyJustPressed('KeyF');
+    const controls = {
+      drive: input.isKeyDown('KeyE') || input.isKeyDown('KeyF'),
+      brake: input.isKeyDown('KeyQ') || input.isKeyDown('KeyR'),
+    };
     const playerBounds = this.player.getBounds();
 
     for (let i = this.assemblies.length - 1; i >= 0; i--) {
       const asm = this.assemblies[i];
-      asm.update(dt, worldScroll * 0.85 * dt, playerBounds, interactPressed);
+      asm.update(dt, worldScroll * 0.85 * dt, playerBounds, controls);
       if (asm.x < -160) {
         asm.x = this.width + 240 + Math.random() * 200;
       }

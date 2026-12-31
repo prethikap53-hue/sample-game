@@ -1,8 +1,9 @@
 import { Collision } from '../engine/Collision.js';
 
 /**
- * Interactive crevasse-bridge tachometer assembly with coupled flywheels,
- * rotating drive shafts, speed indicator dial, and mechanical interaction.
+ * Interactive crevasse-bridge tachometer assembly with physics-based
+ * rotational speed (rad/s), moment of inertia, damping, and player-controlled
+ * mechanical torque & braking.
  */
 export class CrevasseTachometerAssembly {
   /**
@@ -15,11 +16,20 @@ export class CrevasseTachometerAssembly {
     this.width = 140;
     this.height = 90;
 
-    this.rpm = 900;
-    this.targetRpm = 900;
+    // Rotational physics state (rad/s)
+    this.omegaPrimary = 15.0; // ~143 RPM idle spin
+    this.omegaSecondary = -this.omegaPrimary * 1.6;
+    this.gearRatio = 1.6;
+    this.inertiaPrimary = 2.4; // kg*m^2
+    this.damping = 0.55; // bearing & air resistance
+    this.driveTorque = 360; // N*m when player cranks/drives
+    this.brakeTorque = 520; // N*m when player brakes
+    this.maxOmega = (8000 * Math.PI * 2) / 60; // 8000 RPM cap
+
+    this.rpm = (Math.abs(this.omegaPrimary) * 60) / (Math.PI * 2);
     this.maxRpm = 8000;
-    this.engaged = false;
-    this.bridgeExtended = 0.25; // 0..1
+
+    this.bridgeExtended = 0.1;
     this.anglePrimary = 0;
     this.angleSecondary = 0;
     this.playerNearby = false;
@@ -29,35 +39,51 @@ export class CrevasseTachometerAssembly {
    * @param {number} dt
    * @param {number} scrollDelta Horizontal world scroll amount
    * @param {{ x: number, y: number, width: number, height: number }} playerBounds
-   * @param {boolean} interactPressed
+   * @param {{ drive: boolean, brake: boolean }} controls
    */
-  update(dt, scrollDelta, playerBounds, interactPressed) {
+  update(dt, scrollDelta, playerBounds, controls) {
     this.x -= scrollDelta;
 
     const interactZone = {
-      x: this.x - this.width / 2 - 20,
+      x: this.x - this.width / 2 - 24,
       y: this.groundY - this.height - 20,
-      width: this.width + 40,
+      width: this.width + 48,
       height: this.height + 30,
     };
     this.playerNearby = Collision.rectRect(playerBounds, interactZone);
 
-    if (this.playerNearby && interactPressed) {
-      this.engaged = !this.engaged;
-      this.targetRpm = this.engaged ? 6800 : 900;
+    // Calculate net torque from player mechanical interaction
+    let netTorque = -this.damping * this.omegaPrimary;
+    if (this.playerNearby) {
+      if (controls.drive) {
+        netTorque += this.driveTorque;
+      }
+      if (controls.brake) {
+        netTorque -= Math.sign(this.omegaPrimary || 1) * this.brakeTorque;
+      }
     }
 
-    // Smooth RPM ramp
-    this.rpm += (this.targetRpm - this.rpm) * Math.min(1, dt * 3.5);
+    // Angular acceleration: alpha = tau / I
+    const alpha = netTorque / this.inertiaPrimary;
+    this.omegaPrimary += alpha * dt;
 
-    // Coupled flywheel rotation (1:1.6 gear ratio)
-    const omega = (this.rpm / 60) * Math.PI * 2 * 0.08;
-    this.anglePrimary += omega * dt;
-    this.angleSecondary -= omega * 1.6 * dt;
+    // Clamp to [0, maxOmega]
+    if (this.omegaPrimary < 0) this.omegaPrimary = 0;
+    if (this.omegaPrimary > this.maxOmega) this.omegaPrimary = this.maxOmega;
 
-    // Bridge extension follows engagement
-    const targetBridge = this.engaged ? 1 : 0.25;
-    this.bridgeExtended += (targetBridge - this.bridgeExtended) * Math.min(1, dt * 4);
+    // Coupled secondary flywheel via gear ratio
+    this.omegaSecondary = -this.omegaPrimary * this.gearRatio;
+
+    // Integrate angles
+    this.anglePrimary += this.omegaPrimary * dt;
+    this.angleSecondary += this.omegaSecondary * dt;
+
+    // Convert angular velocity (rad/s) to RPM
+    this.rpm = (this.omegaPrimary * 60) / (Math.PI * 2);
+
+    // Bridge extension is directly driven by flywheel speed
+    const targetBridge = Math.min(1, this.rpm / 5500);
+    this.bridgeExtended += (targetBridge - this.bridgeExtended) * Math.min(1, dt * 5);
   }
 
   render(ctx) {
@@ -66,11 +92,12 @@ export class CrevasseTachometerAssembly {
     const pY = baseY - 38;
     const sX = this.x + 36;
     const sY = baseY - 30;
+    const active = this.rpm > 3000;
 
     ctx.save();
 
     // Drive belt / coupling between flywheels
-    ctx.strokeStyle = this.engaged ? '#00f5d4' : '#38bdf8';
+    ctx.strokeStyle = active ? '#00f5d4' : '#38bdf8';
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.moveTo(pX, pY - 22);
@@ -101,16 +128,16 @@ export class CrevasseTachometerAssembly {
 
     // Extendable mechanical bridge deck
     const deckW = 90 * this.bridgeExtended;
-    ctx.fillStyle = this.engaged ? '#00f5d4' : '#7dd3fc';
+    ctx.fillStyle = active ? '#00f5d4' : '#7dd3fc';
     ctx.fillRect(this.x + 56, baseY - 6, deckW, 8);
 
-    // Interaction prompt
+    // Interaction prompt & live RPM readout
     if (this.playerNearby) {
       ctx.fillStyle = '#e0f7ff';
-      ctx.font = 'bold 14px system-ui, sans-serif';
+      ctx.font = 'bold 13px system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText(
-        this.engaged ? '[E] Disengage Bridge' : '[E] Engage Tachometer',
+        `Hold [E] Drive  |  [Q] Brake  (${Math.round(this.rpm)} RPM)`,
         this.x,
         baseY - 104
       );
